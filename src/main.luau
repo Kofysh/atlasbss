@@ -18,29 +18,43 @@ end, 10)
 if _G.loading then return end
 _G.loading = true
 
-if not require("@s/checks/executor_support")() then
-	return
-end
+const previous_screen = _G.atlas
+const ok, err = xpcall(function()
+	if not require("@s/checks/executor_support")() then
+		return
+	end
 
---this also loads other config actions
-const LibraryConfigActions = require("@s/ui_config_actions")
-require("@s/movement/field").Load()
+	--this also loads other config actions
+	const LibraryConfigActions = require("@s/ui_config_actions")
+	require("@s/movement/field").Load()
 
-const ConfigSchema = require("@s/ui_schema")
-const Config = require("@s/core/config")
-Config.GenerateDefaults(ConfigSchema)
-Config.GenerateDefaults(require("@s/ui_modals").Schemas)
-require("@s/utils/autoload").LoadPlayerConfig(require("@s/utils/config").LoadConfig)
+	const ConfigSchema = require("@s/ui_schema")
+	const Config = require("@s/core/config")
+	Config.GenerateDefaults(ConfigSchema)
+	Config.GenerateDefaults(require("@s/ui_modals").Schemas)
+	require("@s/utils/autoload").LoadPlayerConfig(require("@s/utils/config").LoadConfig)
 
-const Title = require("@s/build_title")
-const Library = require("@s/library")(Title)
-Library:Load(ConfigSchema)
-LibraryConfigActions(Library)
+	const Title = require("@s/build_title")
+	const Library = require("@s/library")(Title)
+	Library:Load(ConfigSchema)
+	LibraryConfigActions(Library)
+
+	const ClaimHive = require("@s/checks/hive")
+	ClaimHive()
+
+	require("@s/listeners/hooks")
+	require("@s/tasks/setup")
+	require("@s/tasks").Start()
+end, function(message)
+	return debug.traceback(tostring(message), 2)
+end)
+
 _G.loading = nil
 
-const ClaimHive = require("@s/checks/hive")
-ClaimHive()
-
-require("@s/listeners/hooks")
-require("@s/tasks/setup")
-require("@s/tasks").Start()
+if not ok then
+	const screen = _G.atlas
+	if screen and screen ~= previous_screen then
+		pcall(screen.Destroy, screen)
+	end
+	warn(`Atlas startup failed: {err}`)
+end

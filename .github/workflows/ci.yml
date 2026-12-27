@@ -40,6 +40,9 @@ jobs:
       # todo - name: Check types
       #  run: luau-lsp analyze src/
 
+      - name: Test configuration policy
+        run: lune run tests/config_policy.luau
+
       - name: Build
         id: build
         env:

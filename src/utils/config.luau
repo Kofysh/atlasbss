@@ -1,5 +1,7 @@
 const State = require("@s/state")
 const Config = require("@s/core/config")
+const Policy = require("@s/utils/config_policy")
+const validate_name = Policy.ValidateName
 
 const Autoload = require("@s/utils/autoload")
 const FieldNames = require("@s/movement/field").FieldNames
@@ -25,7 +27,7 @@ const function ListConfigs(): { string }
 	const names = {}
 	for _, path in files do
 		const name = path:match("([^/\\]+)%.json$")
-		if name and name:sub(1, 1) ~= "_" then
+		if name and validate_name(name) then
 			table.insert(names, name)
 		end
 	end
@@ -34,31 +36,19 @@ const function ListConfigs(): { string }
 		table.insert(names, DEFAULT)
 	end
 
+	table.sort(names)
 	return names
 end
 
-const function validate_name(name: string): (boolean, string?)
-	if name:sub(1, 1) == "_" then
-		return false, "Config name cannot start with an underscore"
-	elseif name:match("[/\\]") then
-		return false, "Config name cannot contain slashes"
-	elseif name:match("%.json$") then
-		return false, "Config name cannot end with .json"
-	elseif name == "" then
-		return false, "Config name cannot be empty"
-	end
-
-	return true, nil
-end
-
 const function CreateConfig(name: string): (boolean, string?)
+	const ok, err = validate_name(name)
+	if not ok then return false, err end
+
 	if isfile(`atlas/{name}.json`) then
 		return false, "Config already exists"
 	end
 
 	-- stylua: ignore start
-	const ok, err = validate_name(name)
-	if not ok then return false, err end
 
 	const ok2, err2 = WriteConfig(name, "{}")
 	if not ok2 then return false, err2 end
@@ -68,6 +58,9 @@ const function CreateConfig(name: string): (boolean, string?)
 end
 
 const function DeleteConfig(name: string): (boolean, string?)
+	const valid, reason = validate_name(name)
+	if not valid then return false, reason end
+
 	if name == State.ActiveConfig then
 		return false, "Cannot delete the active config"
 	end
@@ -84,6 +77,9 @@ const function DeleteConfig(name: string): (boolean, string?)
 end
 
 const function read_config(name: string, save: boolean): (string?, string?)
+	const valid, reason = validate_name(name)
+	if not valid then return nil, reason end
+
 	-- stylua: ignore start
 	const path = `atlas/{name}.json`
 	if not isfile(path) then return nil, "Config file not found" end
@@ -114,6 +110,9 @@ const function copy_config(name: string, new_name: string): (boolean, string?)
 end
 
 const function DuplicateConfig(name: string): (boolean, string?)
+	const valid, reason = validate_name(name)
+	if not valid then return false, reason end
+
 	local new_name = `{name}_copy`
 	while isfile(`atlas/{new_name}.json`) do
 		new_name = `{new_name}_copy`
@@ -128,13 +127,17 @@ const function DuplicateConfig(name: string): (boolean, string?)
 end
 
 const function RenameConfig(old_name: string, new_name: string): (boolean, string?)
+	const valid, reason = validate_name(old_name)
+	if not valid then return false, reason end
+
+	const ok, err = validate_name(new_name)
+	if not ok then return false, err end
+
 	if isfile(`atlas/{new_name}.json`) then
 		return false, "Config already exists"
 	end
 
 	-- stylua: ignore start
-	const ok, err = validate_name(new_name)
-	if not ok then return false, err end
 
 	const ok2, err2 = copy_config(old_name, new_name)
 	if not ok2 then return false, err2 end
@@ -151,6 +154,9 @@ const function RenameConfig(old_name: string, new_name: string): (boolean, strin
 end
 
 const function SaveToConfig(name: string): (boolean, string?)
+	const valid, reason = validate_name(name)
+	if not valid then return false, reason end
+
 	if not isfile(`atlas/{name}.json`) then
 		return false, "Config file not found"
 	end
@@ -161,9 +167,13 @@ end
 --- Replaces loaded config when pasting json into textbox.
 --- If called from LoadConfig then old config is already saved.
 const function ImportJSON(json_string: string, loaded_name: string?): (boolean, string?)
+	if not json_string:match("^%s*{") then
+		return false, "Config must be a JSON object"
+	end
+
 	-- stylua: ignore start
 	const ok, content = pcall(HttpService.JSONDecode, HttpService, json_string)
-	if not ok or type(content) ~= "table" then return false, `Failed to decode JSON: {content}` end
+	if not ok or type(content) ~= "table" then return false, "Invalid config JSON" end
 	-- stylua: ignore end
 
 	if loaded_name then
@@ -179,6 +189,10 @@ const function ImportJSON(json_string: string, loaded_name: string?): (boolean, 
 	} = {}
 
 	for id, default in Defaults do
+		if not loaded_name and Policy.IsPrivate(id) then
+			continue
+		end
+
 		const old = StateConfig[id]
 		const import: unknown = content[id]
 		local new = default
