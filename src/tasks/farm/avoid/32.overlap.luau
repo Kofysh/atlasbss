@@ -27,6 +27,7 @@ const CHECK_INTERVAL = 0.25
 
 local active_zones: { Zone }?
 local next_check = 0
+local last_field: string?
 
 const function get_min_dist_sq(origin: Vector3, group: { Zone }): number
 	local min_dist = math.huge
@@ -217,10 +218,12 @@ end
 
 Manager.Add("overlap", function(): boolean
 	const now = os.clock()
-	if now < next_check then
+	if now < next_check and last_field == State.FieldName then
 		return true
 	end
 
+	last_field = State.FieldName
+	active_zones = nil
 	next_check = now + CHECK_INTERVAL
 	const field = State.FieldName
 

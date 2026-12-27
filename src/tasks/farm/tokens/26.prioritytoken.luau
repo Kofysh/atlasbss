@@ -1,3 +1,6 @@
+const Choices = require("@s/features/farm_choices")
+const CheckOverlap = require("@s/tasks/farm/avoid/32.overlap")
+const Config = require("@s/core/config").State
 const Manager = require("@s/core/manager")
 const State = require("@s/state")
 
@@ -22,6 +25,10 @@ Manager.Add("prioritytoken", function(context, loot: boolean?)
 	const start_pos = root.Position
 
 	const speed = State.Humanoid.WalkSpeed
+	if speed <= 0 then
+		return true
+	end
+	const stay = Config.marks and not loot and not context.Loot and not context.Avoid
 	const now = os.clock()
 
 	local id_bucket
@@ -39,7 +46,8 @@ Manager.Add("prioritytoken", function(context, loot: boolean?)
 
 		if
 			nearestd and distance >= nearestd
-			or context.XFlame and not CheckRange(pos, context.Origin, context.Range)
+			or stay and not CheckOverlap(pos)
+			or (stay or context.XFlame) and not CheckRange(pos, context.Origin, context.Range)
 			or context.Avoid and Hit(context.Avoid, start_pos, pos)
 		then
 			continue
@@ -69,7 +77,8 @@ Manager.Add("prioritytoken", function(context, loot: boolean?)
 
 			if
 				nearestd and distance >= nearestd
-				or context.XFlame and not CheckRange(pos, context.Origin, context.Range)
+				or stay and not CheckOverlap(pos)
+			or (stay or context.XFlame) and not CheckRange(pos, context.Origin, context.Range)
 				or context.Avoid and Hit(context.Avoid, start_pos, pos)
 			then
 				continue
@@ -90,7 +99,6 @@ Manager.Add("prioritytoken", function(context, loot: boolean?)
 		local nearest_time, buff_dist
 
 		const server_time = workspace:GetServerTimeNow()
-		const prio_dist = nearestd
 
 		for i, data in bucket_buff do
 			const pos = data.Pos
@@ -102,18 +110,11 @@ Manager.Add("prioritytoken", function(context, loot: boolean?)
 			const dz = pos.Z - start_pos.Z
 			const distance = dx * dx + dz * dz
 
-			if prio_dist and distance >= prio_dist then
-				continue
-			end
-
 			const tile = GetBuffTile(data.Name)
-			const time_left = if tile then (tile.TimerDur - (server_time - tile.TimerStart)) else 0
-			const time_left_p = if tile then (time_left / tile.TimerDur) else 0
-
+			const score = Choices.Urgent(tile and tile.TimerStart, tile and tile.TimerDur, server_time, math.sqrt(distance) / speed)
 			if
-				time_left > 4
-				or nearest_time and time_left_p > nearest_time
-				or nearest_time and time_left_p == nearest_time and buff_dist and distance >= buff_dist
+				not Choices.Better(score, distance, nearest_time, buff_dist)
+				or stay and not CheckOverlap(pos)
 				or not CheckRange(pos, context.Origin, context.Range)
 				or context.Avoid and Hit(context.Avoid, start_pos, pos)
 			then
@@ -125,7 +126,7 @@ Manager.Add("prioritytoken", function(context, loot: boolean?)
 				continue
 			end
 
-			nearest_time = time_left_p
+			nearest_time = score
 			buff_dist = distance
 
 			id_bucket = bucket_buff

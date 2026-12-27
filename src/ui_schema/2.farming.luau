@@ -108,6 +108,9 @@ return UI.Tab("Farming", "rbxassetid://10723407389", {
 
 			UI.Switch("Farm Fuzz Bombs", "fuzzbombs", false),
 			UI.Switch("Farm Leaves", "leaves", false),
+			UI.Switch("Farm Sparkles", "sparkles", false),
+			UI.Switch("Change Fields for Sparkles", "sparkles_roam", false),
+			UI.Switch("Follow Active Stick Bug", "stickbug_follow", false),
 			UI.Switch("Farm Marks", "marks", false),
 
 			UI.Switch("Farm Under Clouds", "clouds", true),

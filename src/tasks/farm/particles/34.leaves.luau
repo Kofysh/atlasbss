@@ -1,7 +1,7 @@
 const Manager = require("@s/core/manager")
 const State = require("@s/state")
 
-const Bucket = require("@s/listeners/state").Items.Leaves
+const Items = require("@s/listeners/state").Items
 const StateConfig = require("@s/core/config").State
 
 const FarmParticle = require("@s/movement").FarmParticle
@@ -13,61 +13,74 @@ const CheckRange = require("@s/tasks/farm/check_range")
 const GetField = require("@s/tasks/farm/get_field")
 const Hit = require("@s/utils/hit")
 
-Manager.Add("leaves", function(context)
-	if not next(Bucket) then
-		Manager.EnabledTasks.leaves = nil
+const function register(name: string, Bucket: typeof(Items.Leaves))
+	local retry = setmetatable({}, { __mode = "k" })
+	Manager.Add(name, function(context)
+		if not next(Bucket) then
+			Manager.EnabledTasks[name] = nil
+			return true
+		end
+
+		const field = State.FieldName
+		if not field then return false end
+
+		const root = State.Root
+		const start_pos = root.Position
+
+		local id
+		local nearest, nearestd
+
+		const now = os.clock()
+		for i, data in Bucket do
+			if retry[i] and retry[i] > now then
+				continue
+			end
+			const pos = i.Position
+
+			if GetField(pos, data, Bucket, i) ~= field then
+				continue
+			end
+
+			const dx = pos.X - start_pos.X
+			const dz = pos.Z - start_pos.Z
+			const distance = dx * dx + dz * dz
+
+			if
+				nearestd and distance >= nearestd
+				or not CheckRange(pos, context.Origin, context.Range)
+				or context.Avoid and Hit(context.Avoid, start_pos, pos)
+			then
+				continue
+			end
+
+			if context.Loot or context.Avoid or not StateConfig.balloons and not StateConfig.marks or CheckOverlap(pos) then
+				id = i
+				nearest = pos
+				nearestd = distance
+			end
+		end
+
+		if not nearest then
+			return true
+		end
+
+		if not FarmParticle(nearest, 4, Bucket, id) then
+			return false
+		end
+
+		const deadline = os.clock() + 3
+		while Manager.EnabledTasks[name] and not context.Cancelled and not context.Cancelled2 and id and Bucket[id] do
+			if os.clock() >= deadline then
+				retry[id] = os.clock() + 5
+				break
+			end
+			RunService.Heartbeat:Wait()
+		end
+
 		return true
-	end
+	end, true, { "Loot" })
+end
 
-	-- stylua: ignore start
-	const field = State.FieldName
-	if not field then return false end
-	-- stylua: ignore end
-
-	const root = State.Root
-	const start_pos = root.Position
-
-	local id
-	local nearest, nearestd
-
-	for i, data in Bucket do
-		const pos = i.Position
-
-		if GetField(pos, data, Bucket, i) ~= field then
-			continue
-		end
-
-		const dx = pos.X - start_pos.X
-		const dz = pos.Z - start_pos.Z
-		const distance = dx * dx + dz * dz
-
-		if
-			nearestd and distance >= nearestd
-			or not CheckRange(pos, context.Origin, context.Range)
-			or context.Avoid and Hit(context.Avoid, start_pos, pos)
-		then
-			continue
-		end
-
-		if context.Loot or context.Avoid or not StateConfig.balloons and not StateConfig.marks or CheckOverlap(pos) then
-			id = i
-			nearest = pos
-			nearestd = distance
-		end
-	end
-
-	if not nearest then
-		return true
-	end
-
-	if not FarmParticle(nearest, 4, Bucket, id) then
-		return false
-	end
-
-	while not context.Cancelled and not context.Cancelled2 and id and Bucket[id] do
-		RunService.Heartbeat:Wait()
-	end
-
-	return true
-end, true, { "Loot" })
+register("sparkles", Items.Sparkles)
+register("leaves", Items.Leaves)
 return nil

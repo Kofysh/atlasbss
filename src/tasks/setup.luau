@@ -12,6 +12,7 @@ require("@s/tasks/main/13.sprouts")
 require("@s/tasks/main/15.passives")
 require("@s/tasks/main/23.toys")
 require("@s/tasks/main/30.follow")
+require("@s/tasks/main/31.events")
 require("@s/tasks/main/39.setfield")
 
 -- farm
