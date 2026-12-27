@@ -7,6 +7,9 @@ local items = { Sparkles = {}, StickBug = {} }
 local tasks = {}
 local now = 0
 local modules = {
+	["@s/features/quests"] = {},
+	["@s/features/quest_fields"] = {},
+	["@s/remotes"] = {},
 	["@s/core/manager"] = { EnabledTasks = {}, Add = function(name, fn) tasks[name] = fn end },
 	["@s/core/config"] = { State = config },
 	["@s/state"] = state,
