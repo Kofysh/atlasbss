@@ -1,5 +1,6 @@
 const Types = require("@s/types")
 const State = require("@s/state")
+const Policy = require("@s/utils/config_policy")
 const HttpService = require("@s/services").HttpService
 
 export type ConfigValue = boolean | number | string | { [string]: boolean? }
@@ -100,13 +101,13 @@ const function GenerateDefaults(schema: Types.Schema)
 	end
 end
 
-const function Export()
+const function Export(include_private: boolean?)
 	const config = {}
 
 	for id, default in Defaults do
 		const current = StateConfig[id]
 
-		if not values_equal(current, default) then
+		if (include_private or not Policy.IsPrivate(id)) and not values_equal(current, default) then
 			config[id] = current
 		end
 	end
@@ -115,10 +116,15 @@ const function Export()
 end
 
 const function WriteConfig(name: string, contents: string?): (boolean, string?)
+	const valid, reason = Policy.ValidateName(name)
+	if not valid then
+		return false, reason
+	end
+
 	const ok, err = pcall(function()
 		-- stylua: ignore
 		if not isfolder("atlas") then makefolder("atlas") end
-		writefile(`atlas/{name}.json`, contents or Export())
+		writefile(`atlas/{name}.json`, contents or Export(true))
 	end)
 
 	return ok, if ok then nil else tostring(err)

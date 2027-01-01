@@ -1,5 +1,6 @@
 const State = require("@s/state")
 const Config = require("@s/core/config")
+const ValidateName = require("@s/utils/config_policy").ValidateName
 
 const Services = require("@s/services")
 const Player = Services.LocalPlayer
@@ -27,7 +28,7 @@ if isfile(AUTOLOAD_PATH) then
 			for key, entry in map do
 				if type(key) == "string" and key ~= "" and type(entry) == "table" then
 					const config, username = entry[1], entry[2]
-					if type(config) == "string" and config ~= "" and type(username) == "string" and username ~= "" then
+					if type(config) == "string" and ValidateName(config) and type(username) == "string" and username ~= "" then
 						autoload_map[key] = { config, username }
 					end
 				end
@@ -190,6 +191,11 @@ const function LoadPlayerConfig(load_config: (string) -> (boolean, string?))
 end
 
 const function Redirect(name: string, replacement: string): (boolean, string?)
+	const valid, reason = ValidateName(name)
+	if not valid then return false, reason end
+	const replacement_valid, replacement_reason = ValidateName(replacement)
+	if not replacement_valid then return false, replacement_reason end
+
 	const old_map = autoload_map
 	local updated: AutoloadMap?
 

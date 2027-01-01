@@ -13,7 +13,8 @@ return UI.Tab("Settings", Utils.SettingsIcon, {
 			Tooltip = "This hides names at hives and alerts (client side)",
 		}),
 		UI.Switch("Auto Rejoin", "auto_rejoin", false),
-		UI.Switch("Enable Websocket", "enable_websocket", true, {
+		UI.Switch("Enable Websocket", "enable_websocket", false, {
+			Tooltip = "Connects to an external server using an unencrypted connection.",
 			Confirm = "This will disable graphs and live field updates when following other atlas players.",
 			ConfirmOn = "Disable",
 		}),
